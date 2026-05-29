@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://obniz.com/js/jquery-3.2.1.min.js"></script>
+    <script src="https://unpkg.com/obniz/obniz.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ical.js@1.5.0/build/ical.min.js"></script>
+    <title>カレンダー予定ランプ</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f6f8;
+        --panel: #ffffff;
+        --line: #d8dee8;
+        --text: #17202a;
+        --muted: #667085;
+        --blue: #1769aa;
+        --green: #1f8a4c;
+        --yellow: #b7791f;
+        --red: #c43d35;
+        --ink: #101828;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+      }
+
+      main {
+        width: min(980px, calc(100% - 24px));
+        margin: 0 auto;
+        padding: 24px 0 40px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(28px, 5vw, 42px);
+        letter-spacing: 0;
+      }
+
+      h2 {
+        margin: 0 0 14px;
+        font-size: 18px;
+      }
+
+      p {
+        margin: 0;
+        line-height: 1.65;
+        color: var(--muted);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 16px;
+        margin-top: 18px;
+      }
+
+      section {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 18px;
+      }
+
+      label {
+        display: grid;
+        gap: 6px;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      input,
+      select,
+      button {
+        min-height: 42px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font: inherit;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 9px 10px;
+        background: #fff;
+        color: var(--text);
+      }
+
+      button {
+        cursor: pointer;
+        padding: 9px 13px;
+        background: #e9eef6;
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      button.primary {
+        border-color: #0f5e9c;
+        background: var(--blue);
+        color: #fff;
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+      }
+
+      .status {
+        min-height: 152px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        padding: 18px;
+        background: #596579;
+        color: #fff;
+        text-align: center;
+        font-size: 28px;
+        font-weight: 800;
+      }
+
+      .status.free {
+        background: var(--green);
+      }
+
+      .status.soon {
+        background: var(--yellow);
+      }
+
+      .status.now {
+        background: var(--red);
+      }
+
+      .status.error {
+        background: #e6eaf0;
+        color: var(--ink);
+      }
+
+      .status.snoozed {
+        background: #475467;
+      }
+
+      .meta {
+        margin-top: 12px;
+        color: var(--muted);
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+      }
+
+      .preview {
+        display: grid;
+        grid-template-columns: repeat(15, minmax(12px, 1fr));
+        gap: 6px;
+        margin-top: 16px;
+      }
+
+      .legend {
+        display: grid;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .legendItem {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        align-items: start;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .swatch {
+        width: 18px;
+        height: 18px;
+        margin-top: 1px;
+        border-radius: 50%;
+        border: 1px solid rgba(0, 0, 0, 0.18);
+      }
+
+      .dot {
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #101828;
+        box-shadow: 0 0 10px currentColor;
+      }
+
+      .events {
+        display: grid;
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .event {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+        background: #fbfcfe;
+      }
+
+      .event strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .eventType {
+        display: inline-block;
+        margin-top: 6px;
+        border-radius: 999px;
+        padding: 3px 8px;
+        background: #edf2f7;
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .log {
+        height: 160px;
+        overflow: auto;
+        margin-top: 14px;
+        border-radius: 6px;
+        padding: 10px;
+        background: #101828;
+        color: #e3e8f0;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+      }
+
+      @media (max-width: 760px) {
+        .layout,
+        .row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>カレンダー予定ランプ</h1>
+      <p>
+        iCloud/GoogleカレンダーのiCal URLを読んで、予定なし・開始前・開催中をLEDで表示します。
+      </p>
+
+      <div class="layout">
+        <section>
+          <h2>設定</h2>
+
+          <label>
+            obniz ID
+            <input id="obnizId" value="9991-0097" />
+          </label>
+
+          <div class="row">
+            <label>
+              LED DINピン
+              <input id="ledPin" type="number" value="26" min="0" />
+            </label>
+
+            <label>
+              LED数
+              <input id="ledLength" type="number" value="15" min="1" />
+            </label>
+          </div>
+
+          <label>
+            iCal / webcal URL
+            <input
+              id="calendarUrl"
+              placeholder="webcal://... または https://.../basic.ics"
+              value=""
+            />
+          </label>
+
+          <div class="row">
+            <label>
+              何分前から通知
+              <input id="alertMinutes" type="number" value="10" min="1" />
+            </label>
+
+            <label>
+              自動更新
+              <select id="refreshMinutes">
+                <option value="1">1分</option>
+                <option value="5" selected>5分</option>
+                <option value="10">10分</option>
+                <option value="30">30分</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="actions">
+            <button id="connectBtn" class="primary">obniz接続</button>
+            <button id="checkBtn">予定確認</button>
+            <button id="sampleBtn">サンプル予定</button>
+            <button id="freeBtn">空きテスト</button>
+            <button id="soonBtn">直前テスト</button>
+            <button id="snoozeBtn">3分通知停止</button>
+            <button id="offBtn">消灯</button>
+          </div>
+
+          <div id="preview" class="preview"></div>
+
+          <div class="legend">
+            <div class="legendItem">
+              <span class="swatch" style="background: rgb(255,0,0)"></span>
+              <span>赤: レポート、提出、課題、締切、試験</span>
+            </div>
+            <div class="legendItem">
+              <span class="swatch" style="background: rgb(0,80,255)"></span>
+              <span>青: 授業、講義、学校、ゼミ</span>
+            </div>
+            <div class="legendItem">
+              <span class="swatch" style="background: rgb(0,200,220)"></span>
+              <span>水色: 仕事、会議、ミーティング</span>
+            </div>
+            <div class="legendItem">
+              <span class="swatch" style="background: rgb(255,100,0)"></span>
+              <span>オレンジ: バイト、アルバイト、シフト、勤務</span>
+            </div>
+            <div class="legendItem">
+              <span class="swatch" style="background: rgb(255,180,0)"></span>
+              <span>黄: 外出、病院、予約、集合</span>
+            </div>
+            <div class="legendItem">
+              <span class="swatch" style="background: rgb(0,220,70)"></span>
+              <span>緑: 遊び、ライブ、映画、趣味</span>
+            </div>
+            <div class="legendItem">
+              <span class="swatch" style="background: rgb(255,255,255)"></span>
+              <span>白: 予定なし</span>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>現在状態</h2>
+          <div id="status" class="status error">未確認</div>
+          <div id="meta" class="meta">iCal URLを入れて予定確認してください。</div>
+          <div id="events" class="events"></div>
+          <div id="log" class="log"></div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const STORAGE_KEY = "calendar-light-v2";
+      const DEFAULT_CALENDAR_URL =
+        "webcal://p135-caldav.icloud.com/published/2/MTY2Mjk2MzYzODkxNjYyOfkYw0m_j4pMlDoQ4ZazulDcKqgTw18xt8nsjDFLSqhSafJ0XDGEf7h8q37IHDhVz4BO222Ko9guoiFkAcvWT0A";
+      const COLORS = {
+        free: [255, 255, 255],
+        soon: [255, 170, 0],
+        now: [255, 0, 0],
+        error: [60, 60, 60],
+        off: [0, 0, 0]
+      };
+
+      const EVENT_TYPES = [
+        {
+          key: "red",
+          label: "赤指定",
+          color: [255, 0, 0],
+          pattern: /\[赤\]|【赤】|🔴|🟥|red/i
+        },
+        {
+          key: "blue",
+          label: "青指定",
+          color: [0, 80, 255],
+          pattern: /\[青\]|【青】|🔵|🟦|blue/i
+        },
+        {
+          key: "green",
+          label: "緑指定",
+          color: [0, 220, 70],
+          pattern: /\[緑\]|【緑】|🟢|🟩|green/i
+        },
+        {
+          key: "yellow",
+          label: "黄指定",
+          color: [255, 180, 0],
+          pattern: /\[黄\]|【黄】|🟡|🟨|yellow/i
+        },
+        {
+          key: "purple",
+          label: "紫指定",
+          color: [180, 70, 255],
+          pattern: /\[紫\]|【紫】|🟣|🟪|purple/i
+        },
+        {
+          key: "deadline",
+          label: "締切・重要",
+          color: [255, 0, 0],
+          pattern: /レポート|締切|〆切|提出|課題|重要|試験|テスト|面接|支払|期限/i
+        },
+        {
+          key: "school",
+          label: "授業・学校",
+          color: [0, 80, 255],
+          pattern: /授業|講義|学校|大学|ゼミ|研究|実験|登校|履修/i
+        },
+        {
+          key: "work",
+          label: "仕事",
+          color: [0, 200, 220],
+          pattern: /仕事|会議|打合せ|ミーティング|MTG|出勤|業務|面談/i
+        },
+        {
+          key: "job",
+          label: "バイト",
+          color: [255, 100, 0],
+          pattern: /バイト|アルバイト|シフト|勤務/i
+        },
+        {
+          key: "outing",
+          label: "外出",
+          color: [255, 180, 0],
+          pattern: /外出|移動|駅|集合|予約|病院|歯医者|美容院|買い物/i
+        },
+        {
+          key: "fun",
+          label: "遊び・趣味",
+          color: [0, 220, 70],
+          pattern: /遊び|ライブ|映画|ご飯|飲み|旅行|ゲーム|趣味|友達/i
+        }
+      ];
+
+      const DEFAULT_EVENT_TYPE = {
+        key: "normal",
+        label: "予定",
+        color: [255, 255, 255]
+      };
+
+      const STATUS = {
+        free: { label: "予定なし", css: "free", blink: false },
+        next: { label: "次の予定", css: "free", blink: false },
+        start: { label: "予定開始", css: "now", blink: false },
+        soon: { label: "もうすぐ予定", css: "soon", blink: true },
+        now: { label: "予定中", css: "now", blink: false },
+        snoozed: { label: "通知停止中", css: "snoozed", blink: false },
+        error: { label: "取得失敗", css: "error", blink: true }
+      };
+
+      let obniz;
+      let leds;
+      let blinkTimer = null;
+      let sequenceTimer = null;
+      let eventCycleTimer = null;
+      let refreshTimer = null;
+      let startTimer = null;
+      let snoozeUntil = 0;
+      let snoozeTimer = null;
+      let ledWriteErrorLogged = false;
+
+      const $id = (id) => document.getElementById(id);
+
+      loadSettings();
+      bindEvents();
+      renderPreview(COLORS.off);
+      renderStatus("error", "未確認");
+
+      function bindEvents() {
+        $id("connectBtn").onclick = connectObniz;
+        $id("checkBtn").onclick = checkCalendar;
+        $id("sampleBtn").onclick = useSampleCalendar;
+        $id("freeBtn").onclick = () => applyStatus("free", "テスト表示");
+        $id("soonBtn").onclick = () =>
+          applyStatus("soon", "締切テスト", {
+            color: EVENT_TYPES[0].color,
+            progress: 0.5
+          });
+        $id("snoozeBtn").onclick = snoozeNotifications;
+        $id("offBtn").onclick = () => {
+          stopBlink();
+          writeColor(COLORS.off);
+        };
+
+        [
+          "obnizId",
+          "ledPin",
+          "ledLength",
+          "calendarUrl",
+          "alertMinutes",
+          "refreshMinutes"
+        ].forEach((id) => {
+          $id(id).addEventListener("change", saveSettings);
+        });
+      }
+
+      function saveSettings() {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            obnizId: $id("obnizId").value,
+            ledPin: $id("ledPin").value,
+            ledLength: $id("ledLength").value,
+            calendarUrl: $id("calendarUrl").value,
+            alertMinutes: $id("alertMinutes").value,
+            refreshMinutes: $id("refreshMinutes").value
+          })
+        );
+      }
+
+      function loadSettings() {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+
+        Object.entries(data).forEach(([key, value]) => {
+          if ($id(key)) {
+            $id(key).value = value;
+          }
+        });
+
+        if (!$id("calendarUrl").value) {
+          $id("calendarUrl").value = DEFAULT_CALENDAR_URL;
+        }
+      }
+
+      async function connectObniz() {
+        if (typeof Obniz === "undefined") {
+          log("obniz.js読込失敗");
+          return;
+        }
+
+        const obnizId = $id("obnizId").value.trim();
+
+        if (!/^\d{4}-\d{4}$/.test(obnizId)) {
+          log("obniz IDが不正");
+          return;
+        }
+
+        log("接続中...");
+        obniz = new Obniz(obnizId);
+
+        obniz.onconnect = async () => {
+          log("obniz接続成功");
+          leds = obniz.wired("WS2812", {
+            din: Number($id("ledPin").value || 26)
+          });
+          ledWriteErrorLogged = false;
+
+          if (obniz.switch) {
+            obniz.switch.onchange = (state) => {
+              if (state === "push" || state === "pressed" || state === true) {
+                snoozeNotifications();
+              }
+            };
+          }
+
+          await checkCalendar();
+          startAutoRefresh();
+        };
+
+        obniz.onclose = () => {
+          log("obniz切断");
+          stopBlink();
+          leds = null;
+
+          if (refreshTimer) {
+            clearTimeout(refreshTimer);
+            refreshTimer = null;
+          }
+
+          if (startTimer) {
+            clearTimeout(startTimer);
+            startTimer = null;
+          }
+
+          if (snoozeTimer) {
+            clearTimeout(snoozeTimer);
+            snoozeTimer = null;
+          }
+        };
+      }
+
+      function startAutoRefresh() {
+        if (refreshTimer) {
+          clearTimeout(refreshTimer);
+        }
+
+        const minutes = Math.max(1, Number($id("refreshMinutes").value || 5));
+        refreshTimer = setTimeout(async () => {
+          await checkCalendar();
+          startAutoRefresh();
+        }, minutes * 60 * 1000);
+      }
+
+      async function checkCalendar() {
+        try {
+          if (typeof ICAL === "undefined") {
+            throw new Error("ical.js読込失敗");
+          }
+
+          const originalUrl = cleanCalendarUrl($id("calendarUrl").value);
+          const url = normalizeCalendarUrl(originalUrl);
+
+          if (!url) {
+            throw new Error("iCal URL未入力");
+          }
+
+          $id("calendarUrl").value = originalUrl;
+          saveSettings();
+          log("予定取得中...");
+
+          const icsText = await fetchCalendar(url);
+          const events = getUpcomingEvents(icsText);
+          log("予定取得成功: " + events.length + "件");
+          renderEvents(events);
+          scheduleNextStart(events);
+          updateStatusFromEvents(events);
+        } catch (error) {
+          applyStatus("error", error.message || "取得失敗");
+        }
+      }
+
+      function normalizeCalendarUrl(url) {
+        url = cleanCalendarUrl(url);
+
+        if (
+          /icloud\.com\/calendar/i.test(url) &&
+          !/caldav\.icloud\.com\/published/i.test(url)
+        ) {
+          throw new Error(
+            "iCloudは共有ページURLではなく、webcal://pXX-caldav.icloud.com/published/2/... のURLを使ってください"
+          );
+        }
+
+        if (
+          /calendar\.google\.com/i.test(url) &&
+          !/\/calendar\/ical\//i.test(url)
+        ) {
+          throw new Error(
+            "Googleは共有ページURLではなく、設定の Secret address in iCal format を使ってください"
+          );
+        }
+
+        if (url.startsWith("webcal://")) {
+          return "https://" + url.slice("webcal://".length);
+        }
+
+        return url;
+      }
+
+      function cleanCalendarUrl(url) {
+        return url
+          .replace(/[\u200B-\u200D\uFEFF]/g, "")
+          .trim()
+          .replace(/[)\]」』、。]+$/g, "");
+      }
+
+      async function useSampleCalendar() {
+        $id("calendarUrl").value = location.origin + "/calendar_test.ics";
+        saveSettings();
+        await checkCalendar();
+      }
+
+      async function fetchCalendar(url) {
+        const isIcloudCalendar =
+          /caldav\.icloud\.com\/published/i.test(url);
+        const proxyUrl = "/calendar_proxy?url=" + encodeURIComponent(url);
+
+        if (location.protocol.startsWith("http")) {
+          const res = await fetch(proxyUrl, { cache: "no-store" });
+
+          if (res.ok) {
+            const text = await res.text();
+            validateCalendarText(text);
+            return text;
+          }
+
+          const body = await res.text();
+          if (isIcloudCalendar && res.status === 404) {
+            throw new Error(
+              "iCloudカレンダーが404です。公開カレンダーがオンか、URLが途中で切れていないか確認してください"
+            );
+          }
+
+          throw new Error(
+            "HTTP " +
+              res.status +
+              " " +
+              body.replace(/\s+/g, " ").slice(0, 120)
+          );
+        }
+
+        const res = await fetch(url, { cache: "no-store" });
+
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+
+        const text = await res.text();
+        validateCalendarText(text);
+        return text;
+      }
+
+      function validateCalendarText(text) {
+        if (!/BEGIN:VCALENDAR/.test(text)) {
+          const preview = text.replace(/\s+/g, " ").slice(0, 160);
+
+          if (/<!doctype html|<html/i.test(text)) {
+            throw new Error(
+              "iCal形式ではありません。共有ページURLではなく、webcal:// または .ics のURLを入れてください"
+            );
+          }
+
+          throw new Error("iCal形式ではありません: " + preview);
+        }
+      }
+
+      function getUpcomingEvents(icsText) {
+        const jcal = ICAL.parse(icsText);
+        const component = new ICAL.Component(jcal);
+        const now = new Date();
+        const rangeStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        const rangeEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+        const results = [];
+
+        component.getAllSubcomponents("vevent").forEach((vevent) => {
+          const event = new ICAL.Event(vevent);
+          const summary = event.summary || "予定";
+          const location = event.location || "";
+
+          if (event.isRecurring()) {
+            const iterator = event.iterator(ICAL.Time.fromJSDate(rangeStart));
+            let occurrence;
+            let guard = 0;
+
+            while ((occurrence = iterator.next()) && guard < 200) {
+              guard += 1;
+              const start = occurrence.toJSDate();
+              const end = event.getOccurrenceDetails(occurrence).endDate.toJSDate();
+
+              if (end >= rangeStart && start <= rangeEnd) {
+                results.push(makeEvent(summary, location, start, end));
+              }
+
+              if (start > rangeEnd) {
+                break;
+              }
+            }
+          } else {
+            const start = event.startDate.toJSDate();
+            const end = event.endDate.toJSDate();
+
+            if (end >= rangeStart && start <= rangeEnd) {
+              results.push(makeEvent(summary, location, start, end));
+            }
+          }
+        });
+
+        return results
+          .sort((a, b) => {
+            const aEnded = a.end <= now;
+            const bEnded = b.end <= now;
+
+            if (aEnded !== bEnded) {
+              return aEnded ? 1 : -1;
+            }
+
+            if (aEnded && bEnded) {
+              return b.start - a.start;
+            }
+
+            return a.start - b.start;
+          })
+          .slice(0, 10);
+      }
+
+      function updateStatusFromEvents(events) {
+        const now = new Date();
+        const alertMs =
+          Math.max(1, Number($id("alertMinutes").value || 10)) * 60 * 1000;
+
+        if (isSnoozed()) {
+          showSnoozedStatus();
+          return;
+        }
+
+        const current = events.find((event) => event.start <= now && event.end > now);
+        const next = events.find((event) => event.start > now);
+        const ended = events.find((event) => event.end <= now);
+        const remainingMs = next ? next.start.getTime() - now.getTime() : 0;
+
+        if (current && next) {
+          if (remainingMs <= alertMs) {
+            logLedEvent(next, "次の予定直前");
+            applyCountdownStatus(
+              "次の予定まで約" + minutesLeft(next.start, now) + "分 / " + formatEventMessage(next),
+              next,
+              remainingMs,
+              alertMs
+            );
+            return;
+          }
+
+          logLedEvent(current, "予定中");
+          applyTimelineStatus(
+            "now",
+            "現在: " + current.summary + " / 次の予定: " + formatEventMessage(next),
+            events,
+            current
+          );
+          return;
+        }
+
+        if (current) {
+          const elapsedMs = now.getTime() - current.start.getTime();
+          if (elapsedMs < 60 * 1000) {
+            logLedEvent(current, "予定開始");
+            applyTimelineStatus("start", "開始: " + formatEventMessage(current), events, current);
+            return;
+          }
+
+          logLedEvent(current, "予定中");
+          applyTimelineStatus(
+            "now",
+            "終了まで約" + minutesLeft(current.end, now) + "分 / " + formatEventMessage(current),
+            events,
+            current
+          );
+          return;
+        }
+
+        if (next && remainingMs <= alertMs) {
+          logLedEvent(next, "予定直前");
+          applyCountdownStatus(
+            "開始まで約" + minutesLeft(next.start, now) + "分 / " + formatEventMessage(next),
+            next,
+            remainingMs,
+            alertMs
+          );
+          return;
+        }
+
+        if (next) {
+          logLedEvent(next, "次の予定");
+          applyTimelineStatus("next", "次の予定: " + formatEventMessage(next), events, next);
+          return;
+        }
+
+        if (ended) {
+          applyStatus("free", "直近の予定は終了済み: " + formatEventMessage(ended));
+          return;
+        }
+
+        applyStatus("free", "今後7日以内の予定はありません");
+      }
+
+      function scheduleNextStart(events) {
+        if (startTimer) {
+          clearTimeout(startTimer);
+          startTimer = null;
+        }
+
+        const now = new Date();
+        const alertMs =
+          Math.max(1, Number($id("alertMinutes").value || 10)) * 60 * 1000;
+        const timers = [];
+        const current = events.find((event) => event.start <= now && event.end > now);
+        const next = events.find((event) => event.start > now);
+
+        if (current) {
+          timers.push(current.end.getTime());
+        }
+
+        if (next) {
+          timers.push(next.start.getTime() - alertMs);
+          timers.push(next.start.getTime());
+          timers.push(next.end.getTime());
+
+          if (next.start.getTime() - now.getTime() <= alertMs) {
+            timers.push(now.getTime() + 10 * 1000);
+          }
+        }
+
+        const nextTime = timers
+          .filter((time) => time > now.getTime())
+          .sort((a, b) => a - b)[0];
+
+        if (!nextTime) {
+          return;
+        }
+
+        startTimer = setTimeout(async () => {
+          startTimer = null;
+          await checkCalendar();
+        }, Math.max(0, nextTime - now.getTime()));
+      }
+
+      function snoozeNotifications() {
+        snoozeUntil = Date.now() + 3 * 60 * 1000;
+        stopBlink();
+        writeColor(COLORS.off);
+        showSnoozedStatus();
+        scheduleSnoozeEnd();
+        log("通知を3分停止");
+      }
+
+      function isSnoozed() {
+        return Date.now() < snoozeUntil;
+      }
+
+      function showSnoozedStatus() {
+        const remaining = Math.max(0, Math.ceil((snoozeUntil - Date.now()) / 60000));
+        renderStatus("snoozed", "通知停止中: あと約" + remaining + "分", [71, 84, 103]);
+        writeColor(COLORS.off);
+      }
+
+      function scheduleSnoozeEnd() {
+        if (snoozeTimer) {
+          clearTimeout(snoozeTimer);
+        }
+
+        snoozeTimer = setTimeout(async () => {
+          snoozeUntil = 0;
+          snoozeTimer = null;
+          await checkCalendar();
+        }, Math.max(0, snoozeUntil - Date.now()));
+      }
+
+      function makeEvent(summary, location, start, end) {
+        return {
+          summary,
+          location,
+          start,
+          end,
+          type: detectEventType(summary, location),
+          state: getEventState(start, end)
+        };
+      }
+
+      function getEventState(start, end) {
+        const now = new Date();
+
+        if (start <= now && end > now) {
+          return "予定中";
+        }
+
+        if (start > now) {
+          return "予定";
+        }
+
+        return "終了済み";
+      }
+
+      function detectEventType(summary, location) {
+        const text = summary + " " + location;
+        return EVENT_TYPES.find((type) => type.pattern.test(text)) || DEFAULT_EVENT_TYPE;
+      }
+
+      function logLedEvent(event, state) {
+        log(
+          "LED反映: " +
+            state +
+            " / " +
+            event.type.label +
+            " / " +
+            event.summary +
+            " / RGB [" +
+            event.type.color.join(", ") +
+            "]"
+        );
+      }
+
+      function formatEventMessage(event) {
+        const range =
+          formatDateTime(event.start) + " - " + formatTime(event.end);
+        const place = event.location ? " / " + event.location : "";
+
+        return event.type.label + ": " + event.summary + " / " + range + place;
+      }
+
+      function minutesLeft(target, now) {
+        return Math.max(0, Math.ceil((target.getTime() - now.getTime()) / 60000));
+      }
+
+      function renderEvents(events) {
+        const box = $id("events");
+
+        if (events.length === 0) {
+          box.innerHTML = "";
+          return;
+        }
+
+        box.innerHTML = events
+          .map(
+            (event) => {
+              const state = getEventState(event.start, event.end);
+
+              return (
+                '<div class="event"><strong>' +
+                escapeHtml(event.summary) +
+                "</strong>" +
+                escapeHtml(formatDateTime(event.start) + " - " + formatTime(event.end)) +
+                (event.location ? "<br>" + escapeHtml(event.location) : "") +
+                '<br><span class="eventType" style="background:' +
+                rgb(event.type.color) +
+                ';color:#fff">' +
+                escapeHtml(state + " / " + event.type.label) +
+                "</span>" +
+                "</div>"
+              );
+            }
+          )
+          .join("");
+      }
+
+      function applyStatus(statusKey, message, options = {}) {
+        const color = options.color || COLORS[statusKey];
+        renderStatus(statusKey, message, color);
+        writeStatus(STATUS[statusKey], color, options.progress, options.sequence);
+        log(STATUS[statusKey].label + ": " + message);
+      }
+
+      function applyTimelineStatus(statusKey, message, events, primaryEvent) {
+        renderStatus(statusKey, message, primaryEvent.type.color);
+        if (!leds) {
+          log("予定は判定済みですが、LEDは未接続です。obniz接続を押してください");
+        }
+        writeEventTimeline(events);
+        log(STATUS[statusKey].label + ": " + message);
+      }
+
+      function applyCountdownStatus(message, event, remainingMs, alertMs) {
+        renderStatus("soon", message, event.type.color);
+
+        if (!leds) {
+          log("予定は判定済みですが、LEDは未接続です。obniz接続を押してください");
+        }
+
+        writeCountdown(event.type.color, remainingMs, alertMs);
+        log("カウントダウン: " + event.summary + " / 残り約" + minutesLeft(event.start, new Date()) + "分");
+      }
+
+      function renderStatus(statusKey, message, color) {
+        const status = STATUS[statusKey];
+        const signal = $id("status");
+        signal.className = "status " + status.css;
+        signal.style.background = color && statusKey !== "error" ? rgb(color) : "";
+        signal.style.color = color && brightness(color) > 150 ? "#101828" : "";
+        signal.textContent = status.label;
+        $id("meta").textContent =
+          message + " / " + new Date().toLocaleTimeString("ja-JP");
+      }
+
+      function writeStatus(status, color, progress = 1, sequence = false) {
+        stopBlink();
+
+        if (sequence) {
+          writeSequence(color);
+          return;
+        }
+
+        if (status.blink) {
+          let on = true;
+          blinkTimer = setInterval(() => {
+            writeBar(on ? color : COLORS.off, progress);
+            on = !on;
+          }, 500);
+          writeBar(color, progress);
+          return;
+        }
+
+        writeBar(color, progress);
+      }
+
+      function writeColor(color) {
+        const length = Math.max(1, Number($id("ledLength").value || 15));
+        const data = Array.from({ length }, () => [...color]);
+        renderPreview(color);
+
+        writeLedData(data, "単色 RGB[" + color.join(", ") + "]");
+      }
+
+      function writeBar(color, progress) {
+        const length = Math.max(1, Number($id("ledLength").value || 15));
+        const count = Math.max(1, Math.ceil(length * progress));
+        const data = Array.from({ length }, (_, index) =>
+          index < count ? [...color] : [...COLORS.off]
+        );
+
+        renderPreviewData(data);
+
+        writeLedData(data, "バー RGB[" + color.join(", ") + "]");
+      }
+
+      function writeCountdown(color, remainingMs, alertMs) {
+        stopBlink();
+
+        const length = Math.max(1, Number($id("ledLength").value || 15));
+        const ratio = Math.max(0, Math.min(1, remainingMs / alertMs));
+        const count = Math.max(1, Math.ceil(length * ratio));
+        const data = Array.from({ length }, (_, index) =>
+          index < count ? [...color] : [...COLORS.off]
+        );
+
+        renderPreviewData(data);
+        writeLedData(data, "カウントダウン " + count + "/" + length + " RGB[" + color.join(", ") + "]");
+      }
+
+      function writeSequence(color) {
+        const length = Math.max(1, Number($id("ledLength").value || 15));
+        let count = 0;
+        writeColor(COLORS.off);
+
+        sequenceTimer = setInterval(() => {
+          count += 1;
+          const data = Array.from({ length }, (_, index) =>
+            index < count ? [...color] : [...COLORS.off]
+          );
+
+          renderPreviewData(data);
+
+          writeLedData(data, "開始シーケンス");
+
+          if (count >= length) {
+            clearInterval(sequenceTimer);
+            sequenceTimer = null;
+          }
+        }, 120);
+      }
+
+      function writeEventTimeline(events) {
+        stopBlink();
+
+        const now = new Date();
+        const length = Math.max(1, Number($id("ledLength").value || 15));
+        const activeEvents = events.filter((event) => event.end > now);
+        const sourceEvents = activeEvents;
+        const displayEvents = sourceEvents.slice(0, Math.min(sourceEvents.length, length));
+
+        if (displayEvents.length === 0) {
+          writeColor(COLORS.free);
+          return;
+        }
+
+        let offset = 0;
+        const render = () => {
+          const data = Array.from({ length }, (_, index) => {
+            const eventIndex =
+              (Math.floor((index * displayEvents.length) / length) + offset) %
+              displayEvents.length;
+            return [...displayEvents[eventIndex].type.color];
+          });
+
+          renderPreviewData(data);
+
+          writeLedData(data, "予定別ローテーション");
+        };
+
+        render();
+
+        if (displayEvents.length > 1) {
+          eventCycleTimer = setInterval(() => {
+            offset = (offset + 1) % displayEvents.length;
+            render();
+          }, 1200);
+        }
+
+        log(
+          "LED予定別ローテーション: " +
+            displayEvents
+              .map(
+                (event) =>
+                  event.summary +
+                  "=" +
+                  event.type.label +
+                  " RGB[" +
+                  event.type.color.join(", ") +
+                  "]"
+              )
+              .join(" / ")
+        );
+      }
+
+      function renderPreview(color) {
+        const length = Math.max(1, Number($id("ledLength").value || 15));
+        renderPreviewData(Array.from({ length }, () => [...color]));
+      }
+
+      function writeLedData(data, label) {
+        if (!leds) {
+          log("LED未接続: obniz接続を押してください");
+          return;
+        }
+
+        try {
+          leds.rgbs(data);
+
+          if (typeof leds.show === "function") {
+            leds.show();
+          }
+
+          const first = data[0] || [0, 0, 0];
+          log("LED送信: " + label + " / 先頭RGB[" + first.join(", ") + "]");
+        } catch (error) {
+          if (!ledWriteErrorLogged) {
+            ledWriteErrorLogged = true;
+            log("LED送信失敗: " + (error.message || error));
+          }
+        }
+      }
+
+      function renderPreviewData(data) {
+        $id("preview").innerHTML = data
+          .map((color) => {
+            const value = rgb(color);
+            return (
+              '<span class="dot" style="background:' +
+              value +
+              ";color:" +
+              value +
+              '"></span>'
+            );
+          })
+          .join("");
+      }
+
+      function rgb(color) {
+        return "rgb(" + color.join(",") + ")";
+      }
+
+      function brightness(color) {
+        return color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114;
+      }
+
+      function stopBlink() {
+        if (blinkTimer) {
+          clearInterval(blinkTimer);
+          blinkTimer = null;
+        }
+
+        if (sequenceTimer) {
+          clearInterval(sequenceTimer);
+          sequenceTimer = null;
+        }
+
+        if (eventCycleTimer) {
+          clearInterval(eventCycleTimer);
+          eventCycleTimer = null;
+        }
+      }
+
+      function formatDateTime(date) {
+        return new Intl.DateTimeFormat("ja-JP", {
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(date);
+      }
+
+      function formatTime(date) {
+        return new Intl.DateTimeFormat("ja-JP", {
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(date);
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (char) => {
+          return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+          }[char];
+        });
+      }
+
+      function log(message) {
+        const line =
+          "[" + new Date().toLocaleTimeString("ja-JP") + "] " + message;
+        const box = $id("log");
+        box.textContent = line + "\n" + box.textContent;
+      }
+    </script>
+  </body>
+</html>
